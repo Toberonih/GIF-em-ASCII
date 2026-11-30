@@ -9,15 +9,16 @@ if os.name == "nt":
     os.system("")
 
 # Ordem dos símbolos (o primeiro é espaço para o fundo preto ficar invisível)
-ASCII_CHARS = list(" .'`^\",:;Il!i><~+_-?][}{1)(|\\/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$")
 
-# ocupar toda a tela do terminal
+ASCII_CHARS = [" ", "░", "▒", "▓", "█"]
+
+# Ocupar toda a tela do terminal
 
 def calcular_tela(largura_orig, altura_orig):
     colunas, linhas = shutil.get_terminal_size(fallback=(80, 24))
     altura_max = max(1, linhas - 1)
     largura_max = colunas
-    fator_proporcao = (altura_orig / largura_orig) * 0.55
+    fator_proporcao = (altura_orig / largura_orig) * 0.50
    
     largura = largura_max
     altura = int(largura * fator_proporcao)
@@ -32,30 +33,63 @@ def calcular_tela(largura_orig, altura_orig):
     return largura, altura, espaco_esquerda, espaco_topo
 
 
-# converter o gif em ascii
+# Converter o gif em ascii
 
-def frame_para_ascii(frame, largura, altura, espaco_esq=0, espaco_topo=0, inverter=False):
-    frame_rgba = frame.convert("RGBA")
+def frame_para_ascii(frame_rgba, largura, altura, espaco_esq=0, espaco_topo=0, inverter=False):
     fundo = Image.new("RGBA", frame_rgba.size, (0, 0, 0, 255) if not inverter else (255, 255, 255, 255))
-    frame_composto = Image.alpha_composite(fundo, frame_rgba).convert("L")
+    frame_composto = Image.alpha_composite(fundo, frame_rgba).convert("RGB")
 
-    frame_composto = ImageEnhance.Contrast(frame_composto).enhance(2.0)
+    frame_composto = ImageEnhance.Contrast(frame_composto).enhance(1.4)
 
     img = frame_composto.resize((largura, altura), Image.Resampling.LANCZOS)
-    pixels = img.getdata()
+    pixels_rgb = img.getdata()
 
     chars = ASCII_CHARS[::-1] if inverter else ASCII_CHARS
     num_chars = len(chars)
 
-    caracteres = "".join(chars[pixel * num_chars // 256] for pixel in pixels)
-    
-    margem_esq = " " * espaco_esq
-    linhas = [margem_esq + caracteres[i : i + largura] for i in range(0, len(caracteres), largura)]
-    
-    linhas_topo = [""] * espaco_topo
-    return "\n".join(linhas_topo + linhas)
+    linhas = []
+    if espaco_topo > 0:
+        linhas.extend([""] * espaco_topo)
 
-# reproduzir o gif em ascii
+    margem = " " * espaco_esq
+    reset = "\033[0m"
+
+    for y in range(altura):
+        linha = [margem]
+        cor_anterior = None
+
+        for x in range(largura):
+            r, g, b = pixels_rgb[y * largura + x]
+            brilho = int(0.299 * r + 0.587 * g + 0.114 * b)
+            char = chars[brilho * num_chars // 256]
+
+            # Fundo preto: sem código de cor, apenas espaço vazio
+            if char == " " or (r < 15 and g < 15 and b < 15):
+                if cor_anterior is not None:
+                    linha.append(reset)
+                    cor_anterior = None
+                linha.append(" ")
+            else:
+
+ # Otimização de cor
+
+                r_q = (r // 16) * 16
+                g_q = (g // 16) * 16
+                b_q = (b // 16) * 16
+                cor_atual = (r_q, g_q, b_q)
+
+                if cor_atual != cor_anterior:
+                    linha.append(f"\033[38;2;{r_q};{g_q};{b_q}m")
+                    cor_anterior = cor_atual
+                linha.append(char)
+
+        if cor_anterior is not None:
+            linha.append(reset)
+        linhas.append("".join(linha))
+
+    return "\n".join(linhas)
+
+# Reproduzir o gif em ascii
 
 def reproduzir_gif(caminho_gif, inverter=False):
     caminho_gif = caminho_gif.strip("\"'")
@@ -70,45 +104,70 @@ def reproduzir_gif(caminho_gif, inverter=False):
         print(f"Erro ao abrir o arquivo GIF: {e}", file=sys.stderr)
         return
 
-#maximizar a tela para iniciar o gif
+# Maximizar a tela para iniciar o gif
 
     input("\n>> Maximize a janela do terminal e aperte ENTER para começar...")
-
-    print("Processando quadros para tela cheia...")
     largura_orig, altura_orig = gif.size
     largura, altura, espaco_esq, espaco_topo = calcular_tela(largura_orig, altura_orig)
 
-    quadros_ascii = []
-    atrasos = []
+# Frames originais
 
+    frames_brutos = []
+    duracoes = []
     for frame in ImageSequence.Iterator(gif):
-        quadros_ascii.append(frame_para_ascii(frame.copy(), largura, altura, espaco_esq, espaco_topo, inverter))
-        duracao = frame.info.get("duration", 100) / 1000.0
-        atrasos.append(duracao if duracao > 0 else 0.05)
+        frames_brutos.append(frame.copy().convert("RGBA"))
+        d = frame.info.get("duration", 100) / 1000.0
+        duracoes.append(d if d > 0 else 0.05)
 
-    if not quadros_ascii:
+    if not frames_brutos:
         print("Nenhum quadro encontrado no GIF.", file=sys.stderr)
         return
+
+# Interpolação adicionando um frame intermediario
+
+    frames_interpolados = []
+    atrasos = []
+    n = len(frames_brutos)
+
+    for i in range(n):
+        f_atual = frames_brutos[i]
+        f_prox = frames_brutos[(i + 1) % n]
+        meio_tempo = duracoes[i] / 2.0
+
+
+        frames_interpolados.append(f_atual)
+        atrasos.append(meio_tempo)
+
+
+        f_fundido = Image.blend(f_atual, f_prox, 0.5)
+        frames_interpolados.append(f_fundido)
+        atrasos.append(meio_tempo)
+
+# Renderiza os quadros em ASCII colorido
+
+    quadros_ascii = [
+        frame_para_ascii(f, largura, altura, espaco_esq, espaco_topo, inverter)
+        for f in frames_interpolados
+    ]
 
     try:
         sys.stdout.write("\033[2J\033[?25l")
         while True:
             for ascii_art, atraso in zip(quadros_ascii, atrasos):
-                # Reposiciona o cursor no topo esquerdo (\033[H) sem piscar a tela
                 sys.stdout.write("\033[H" + ascii_art)
                 sys.stdout.flush()
                 time.sleep(atraso)
     except KeyboardInterrupt:
         pass
     finally:
-        sys.stdout.write("\033[?25h\n")
+        sys.stdout.write("\033[?25h\033[0m\n")
         print("Reprodução encerrada.")
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Reproduz animações GIF em formato ASCII no terminal.")
+    parser = argparse.ArgumentParser()
     parser.add_argument("arquivo", nargs="?", default=None, help="Caminho para o arquivo .gif")
-    parser.add_argument("-i", "--inverter", action="store_true", help="Inverte claro/escuro (recomendado para terminais escuros)")
+    parser.add_argument("-i", "--inverter", action="store_true", help="Inverte preto/branco (recomendado para terminais escuros)")
 
     args = parser.parse_args()
 

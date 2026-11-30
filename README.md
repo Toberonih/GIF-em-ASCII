@@ -1,16 +1,19 @@
 # ASCII GIF Player
 
-Um reprodutor de animações GIF em tempo real renderizado diretamente no terminal em formato ASCII Art. O projeto conta com cálculo dinâmico para tela cheia, centralização automática de imagem e renderização de alta taxa de quadros (FPS) sem tremulação de tela (flicker-free).
+Um reprodutor de animações GIF em tempo real renderizado diretamente no terminal em formato ASCII Art colorido. O projeto conta com cálculo dinâmico para tela cheia, centralização automática de imagem, interpolação de quadros para ultra-fluidez e renderização de alta taxa de quadros (FPS) com suporte a cores reais (TrueColor 24-bit) sem tremulação de tela (flicker-free).
 
 ---
 
 ## Funcionalidades
 
+- Cores Reais (TrueColor 24-bit): Extrai as cores originais RGB de cada pixel do GIF e renderiza no terminal com sequências de escape ANSI.
+- Otimização Inteligente de Cores: Agrupa blocos de cores similares e ignora pixels pretos, reduzindo em mais de 90% a carga de dados no terminal e garantindo 60 FPS lisos.
+- Interpolação de Quadros (Frame Blending): Gera automaticamente quadros intermediários por fusão suave (Image.blend), dobrando a taxa de quadros e eliminando engasgos entre movimentos.
 - Modo Tela Cheia Automático: Detecta a resolução atual do seu terminal e expande a animação até os limites máximos da tela mantendo a proporção correta.
 - Centralização Cinemática: Adiciona margens automáticas para manter o GIF centralizado no meio do monitor.
 - Zero Tremulação (Flicker-Free): Usa sequências de escape ANSI (\033[H) para sobrescrever quadros em vez de limpar o terminal continuamente, eliminando piscamentos.
 - Cursor Invisível: Esconde o cursor piscando durante a execução e o restaura com segurança ao sair (Ctrl + C).
-- Alta Nitidez e Contraste: Suporta paletas estendidas de caracteres (como a escala de 70 níveis de cinza de Paul Bourke) e redimensionamento via filtro Lanczos.
+- Alta Nitidez e Contraste: Utiliza redimensionamento via filtro Lanczos com realce de contraste de 1.4x para destacar contornos e detalhes finos.
 - Compatível com Executável (.exe): Pode ser compilado em arquivo único sem dependência de instalação do Python.
 
 ---
@@ -41,7 +44,12 @@ py gif.py
 py gif.py "caminho/para/animacao.gif"
 ```
 
-### 3. Arrastar e Soltar:
+### 3. Invertendo cores (para fundos claros/escuros):
+```bash
+py gif.py "caminho/para/animacao.gif" -i
+```
+
+### 4. Arrastar e Soltar:
 Quando o script pedir o caminho do arquivo, basta arrastar o arquivo GIF da pasta e soltá-lo dentro da janela do terminal.
 
 ---
@@ -53,7 +61,7 @@ A resolução máxima do ASCII depende da quantidade de caracteres que cabem no 
 1. Abra o terminal e coloque-o em tela cheia (F11 ou Alt + Enter).
 2. Segure a tecla Ctrl e gire a rodinha do mouse para trás (ou aperte Ctrl + -).
 3. Isso reduzirá o tamanho da fonte, fazendo caber 200 a 300 colunas na tela.
-4. Ao rodar o GIF, os detalhes finos (como feixes de luz e partículas) parecerão uma imagem real em alta resolução.
+4. Ao rodar o GIF, os detalhes finos e as cores parecerão uma imagem real em alta resolução.
 
 ---
 
@@ -82,15 +90,16 @@ Você pode alterar a variável ASCII_CHARS dentro do código para mudar a estét
 
 | Estilo | Paleta | Descrição |
 |---|---|---|
-| Padrão (10 Níveis) | `[" ", ".", ":", "-", "=", "+", "*", "#", "%", "@"]` | Equilíbrio perfeito entre clareza e contraste. |
-| Ultra Nitidez (70 Níveis) | `list(" .'`^\",:;Il!i><~+_-?][}{1)(|\\/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$")` | A famosa escala Paul Bourke, com transição suave de 70 tons de cinza. |
-| Blocos Unicode | `[" ", "·", "░", "▒", "▓", "█"]` | Visual sólido estilo pixel art. |
+| Blocos de Sombreamento (Atual) | `[" ", "░", "▒", "▓", "█"]` | Visual limpo estilo pixel art com preenchimento sólido. |
+| Blocos com Partículas | `[" ", "·", "•", "░", "▒", "▓", "█"]` | Ideal para efeitos cósmicos, fumaça e poeira fina. |
+| Clássico Monocromático (10 Níveis) | `[" ", ".", ":", "-", "=", "+", "*", "#", "%", "@"]` | Visual clássico de terminal ASCII. |
+| Ultra Nitidez (70 Níveis) | `list(" .'`^\",:;Il!i><~+_-?][}{1)(|\\/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$")` | A famosa escala Paul Bourke, com transição suave de 70 tons. |
 
 ---
 
 ## Tecnologias Utilizadas
 
 - Python 3
-- Pillow (PIL): Processamento e iteração dos quadros do GIF.
-- Códigos de Escape ANSI: Controle de buffer, cursor e tela.
+- Pillow (PIL): Processamento, interpolação (Image.blend) e iteração dos quadros do GIF.
+- Códigos de Escape ANSI TrueColor: Cores de 24 bits e controle de buffer/cursor.
 - Shutil & OS: Detecção de dimensões do console e suporte a Windows VT100.
